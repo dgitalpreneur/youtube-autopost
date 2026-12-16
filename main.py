@@ -89,7 +89,7 @@ def upload_to_youtube(youtube_service, video_path, metadata):
             "categoryId": "22",  # 22 = People & Blogs (27 = Education)
         },
         "status": {
-            "privacyStatus": "public",  # Tukar ke 'private' atau 'unlisted' jika mahu semak dulu
+            "privacyStatus": "private",  # Tukar ke 'private' atau 'unlisted' jika mahu semak dulu
             "selfDeclaredMadeForKids": False,
         },
     }
