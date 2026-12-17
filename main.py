@@ -43,6 +43,39 @@ def sort_key_by_number(file_obj):
 
 def list_queue_files(drive_service):
     folder_id = QUEUE_FOLDER_ID.strip()
+    uploaded_id = UPLOADED_FOLDER_ID.strip()
+
+    try:
+        about = drive_service.about().get(fields="user(emailAddress)").execute()
+        email = about.get("user", {}).get("emailAddress", "")
+        if "@" in email:
+            name_part, domain = email.split("@", 1)
+            masked = f"{name_part[:2]}***@{domain}"
+        else:
+            masked = "tidak diketahui"
+        print(f"Akaun token aktif: {masked}")
+    except Exception as e:
+        print(f"Gagal semak akaun token: {e}")
+
+    try:
+        sample = drive_service.files().list(
+            q="mimeType = 'application/vnd.google-apps.folder' and trashed = false",
+            pageSize=50,
+            fields="files(id, name)",
+            supportsAllDrives=True,
+            includeItemsFromAllDrives=True,
+        ).execute()
+        print("Folder yang token ini boleh nampak:")
+        for fld in sample.get("files", []):
+            tanda = ""
+            if fld["id"] == folder_id:
+                tanda = " <-- SEPADAN QUEUE"
+            elif fld["id"] == uploaded_id:
+                tanda = " <-- SEPADAN UPLOADED"
+            print(f" - {fld['name']}{tanda}")
+    except Exception as e:
+        print(f"Gagal senarai folder: {e}")
+
     try:
         folder = drive_service.files().get(
             fileId=folder_id,
