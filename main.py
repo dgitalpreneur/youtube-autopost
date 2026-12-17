@@ -20,10 +20,10 @@ HEADER_PATTERN = re.compile(
 )
 
 
-def get_google_credentials():
+def get_google_credentials(refresh_token):
     creds = Credentials(
         token=None,
-        refresh_token=YT_REFRESH_TOKEN,
+        refresh_token=refresh_token.strip(),
         token_uri="https://oauth2.googleapis.com/token",
         client_id=YT_CLIENT_ID,
         client_secret=YT_CLIENT_SECRET,
