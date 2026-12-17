@@ -10,6 +10,7 @@ from googleapiclient.http import MediaFileUpload, MediaIoBaseDownload
 YT_CLIENT_ID = os.environ["YT_CLIENT_ID"]
 YT_CLIENT_SECRET = os.environ["YT_CLIENT_SECRET"]
 YT_REFRESH_TOKEN = os.environ["YT_REFRESH_TOKEN"]
+GDRIVE_REFRESH_TOKEN = os.environ.get("GDRIVE_REFRESH_TOKEN", "").strip()
 QUEUE_FOLDER_ID = os.environ["GDRIVE_QUEUE_FOLDER_ID"]
 UPLOADED_FOLDER_ID = os.environ["GDRIVE_UPLOADED_FOLDER_ID"]
 
