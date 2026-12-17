@@ -290,6 +290,22 @@ def move_file_to_uploaded(drive_service, file_id):
 
 
 def main():
+    if not GDRIVE_REFRESH_TOKEN:
+        print("Amaran: GDRIVE_REFRESH_TOKEN tiada, guna YT_REFRESH_TOKEN sebagai ganti.")
+        drive_creds = get_google_credentials(GDRIVE_REFRESH_TOKEN or YT_REFRESH_TOKEN)
+        yt_creds = get_google_credentials(YT_REFRESH_TOKEN)
+    
+        drive_service = build("drive", "v3", credentials=drive_creds)
+        youtube_service = build("youtube", "v3", credentials=yt_creds)
+
+        try:
+            ch = youtube_service.channels().list(part="snippet", mine=True).execute()
+            items = ch.get("items", [])
+            if items:
+                print(f"Channel YouTube sasaran: {items[0]['snippet']['title']}")
+        except Exception as e:
+            print(f"Nota: Tidak dapat semak nama channel ({e})")
+    
     creds = get_google_credentials()
     drive_service = build("drive", "v3", credentials=creds)
     youtube_service = build("youtube", "v3", credentials=creds)
