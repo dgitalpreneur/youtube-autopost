@@ -42,7 +42,18 @@ def sort_key_by_number(file_obj):
 
 
 def list_queue_files(drive_service):
-    query = f"'{QUEUE_FOLDER_ID}' in parents and trashed = false"
+    folder_id = QUEUE_FOLDER_ID.strip()
+    try:
+        folder = drive_service.files().get(
+            fileId=folder_id,
+            fields="id, name, mimeType",
+            supportsAllDrives=True,
+        ).execute()
+        print(f"Folder dibaca: '{folder.get('name')}' ({folder.get('mimeType')})")
+    except Exception as e:
+        print(f"Gagal baca info folder queue: {e}")
+
+    query = f"'{folder_id}' in parents and trashed = false"
     files = []
     page_token = None
 
@@ -53,6 +64,8 @@ def list_queue_files(drive_service):
             pageSize=1000,
             fields="nextPageToken, files(id, name, mimeType)",
             pageToken=page_token,
+            supportsAllDrives=True,
+            includeItemsFromAllDrives=True,
         ).execute()
         files.extend(results.get("files", []))
         page_token = results.get("nextPageToken")
@@ -64,6 +77,9 @@ def list_queue_files(drive_service):
 
 def get_next_video_pair(drive_service):
     files = list_queue_files(drive_service)
+    print(f"Jumlah item ditemui dalam folder queue: {len(files)}")
+    for f in files:
+        print(f" - {f['name']} ({f.get('mimeType')})")
 
     videos = [f for f in files if f.get("mimeType", "").startswith("video/")]
     videos.sort(key=sort_key_by_number)
@@ -76,6 +92,7 @@ def get_next_video_pair(drive_service):
     }
 
     if not videos:
+        print("Tiada fail bermimeType 'video/' dijumpai.")
         return None, None
 
     for video in videos:
