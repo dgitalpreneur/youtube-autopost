@@ -7,12 +7,12 @@ from googleapiclient.discovery import build
 from googleapiclient.http import MediaFileUpload, MediaIoBaseDownload
 
 # Pemboleh ubah daripada GitHub Secrets
-YT_CLIENT_ID = os.environ["YT_CLIENT_ID"]
-YT_CLIENT_SECRET = os.environ["YT_CLIENT_SECRET"]
-YT_REFRESH_TOKEN = os.environ["YT_REFRESH_TOKEN"]
+YT_CLIENT_ID = os.environ["YT_CLIENT_ID"].strip()
+YT_CLIENT_SECRET = os.environ["YT_CLIENT_SECRET"].strip()
+YT_REFRESH_TOKEN = os.environ["YT_REFRESH_TOKEN"].strip()
 GDRIVE_REFRESH_TOKEN = os.environ.get("GDRIVE_REFRESH_TOKEN", "").strip()
-QUEUE_FOLDER_ID = os.environ["GDRIVE_QUEUE_FOLDER_ID"]
-UPLOADED_FOLDER_ID = os.environ["GDRIVE_UPLOADED_FOLDER_ID"]
+QUEUE_FOLDER_ID = os.environ["GDRIVE_QUEUE_FOLDER_ID"].strip()
+UPLOADED_FOLDER_ID = os.environ["GDRIVE_UPLOADED_FOLDER_ID"].strip()
 
 HEADER_PATTERN = re.compile(
     r"^(TITLE|DESCRIPTION|TAGS|CATEGORY|PRIVACY|MADE_FOR_KIDS|SYNTHETIC_MEDIA)\s*:\s*(.*)$",
@@ -43,51 +43,14 @@ def sort_key_by_number(file_obj):
 
 
 def list_queue_files(drive_service):
-    folder_id = QUEUE_FOLDER_ID.strip()
-    uploaded_id = UPLOADED_FOLDER_ID.strip()
+    folder = drive_service.files().get(
+        fileId=QUEUE_FOLDER_ID,
+        fields="id, name, mimeType",
+        supportsAllDrives=True,
+    ).execute()
+    print(f"Folder dibaca: '{folder.get('name')}' ({folder.get('mimeType')})")
 
-    try:
-        about = drive_service.about().get(fields="user(emailAddress)").execute()
-        email = about.get("user", {}).get("emailAddress", "")
-        if "@" in email:
-            name_part, domain = email.split("@", 1)
-            masked = f"{name_part[:2]}***@{domain}"
-        else:
-            masked = "tidak diketahui"
-        print(f"Akaun token aktif: {masked}")
-    except Exception as e:
-        print(f"Gagal semak akaun token: {e}")
-
-    try:
-        sample = drive_service.files().list(
-            q="mimeType = 'application/vnd.google-apps.folder' and trashed = false",
-            pageSize=50,
-            fields="files(id, name)",
-            supportsAllDrives=True,
-            includeItemsFromAllDrives=True,
-        ).execute()
-        print("Folder yang token ini boleh nampak:")
-        for fld in sample.get("files", []):
-            tanda = ""
-            if fld["id"] == folder_id:
-                tanda = " <-- SEPADAN QUEUE"
-            elif fld["id"] == uploaded_id:
-                tanda = " <-- SEPADAN UPLOADED"
-            print(f" - {fld['name']}{tanda}")
-    except Exception as e:
-        print(f"Gagal senarai folder: {e}")
-
-    try:
-        folder = drive_service.files().get(
-            fileId=folder_id,
-            fields="id, name, mimeType",
-            supportsAllDrives=True,
-        ).execute()
-        print(f"Folder dibaca: '{folder.get('name')}' ({folder.get('mimeType')})")
-    except Exception as e:
-        print(f"Gagal baca info folder queue: {e}")
-
-    query = f"'{folder_id}' in parents and trashed = false"
+    query = f"'{QUEUE_FOLDER_ID}' in parents and trashed = false"
     files = []
     page_token = None
 
@@ -112,8 +75,6 @@ def list_queue_files(drive_service):
 def get_next_video_pair(drive_service):
     files = list_queue_files(drive_service)
     print(f"Jumlah item ditemui dalam folder queue: {len(files)}")
-    for f in files:
-        print(f" - {f['name']} ({f.get('mimeType')})")
 
     videos = [f for f in files if f.get("mimeType", "").startswith("video/")]
     videos.sort(key=sort_key_by_number)
@@ -126,6 +87,8 @@ def get_next_video_pair(drive_service):
     }
 
     if not videos:
+        for f in files:
+            print(f" - {f['name']} ({f.get('mimeType')})")
         print("Tiada fail bermimeType 'video/' dijumpai.")
         return None, None
 
@@ -143,7 +106,9 @@ def get_next_video_pair(drive_service):
 
 
 def read_txt_file(drive_service, file_id):
-    request = drive_service.files().get_media(fileId=file_id)
+    request = drive_service.files().get_media(
+        fileId=file_id, supportsAllDrives=True
+    )
     buffer = io.BytesIO()
     downloader = MediaIoBaseDownload(buffer, request)
     done = False
@@ -236,7 +201,9 @@ def parse_metadata_txt(raw_text):
 
 
 def download_video(drive_service, file_id, destination):
-    request = drive_service.files().get_media(fileId=file_id)
+    request = drive_service.files().get_media(
+        fileId=file_id, supportsAllDrives=True
+    )
     with io.FileIO(destination, "wb") as fh:
         downloader = MediaIoBaseDownload(fh, request)
         done = False
@@ -286,29 +253,29 @@ def move_file_to_uploaded(drive_service, file_id):
         addParents=UPLOADED_FOLDER_ID,
         removeParents=QUEUE_FOLDER_ID,
         fields="id, parents",
+        supportsAllDrives=True,
     ).execute()
 
 
 def main():
     if not GDRIVE_REFRESH_TOKEN:
-        print("Amaran: GDRIVE_REFRESH_TOKEN tiada, guna YT_REFRESH_TOKEN sebagai ganti.")
-        drive_creds = get_google_credentials(GDRIVE_REFRESH_TOKEN or YT_REFRESH_TOKEN)
-        yt_creds = get_google_credentials(YT_REFRESH_TOKEN)
-    
-        drive_service = build("drive", "v3", credentials=drive_creds)
-        youtube_service = build("youtube", "v3", credentials=yt_creds)
+        print(
+            "Amaran: GDRIVE_REFRESH_TOKEN tiada, "
+            "guna YT_REFRESH_TOKEN sebagai ganti."
+        )
+    drive_creds = get_google_credentials(GDRIVE_REFRESH_TOKEN or YT_REFRESH_TOKEN)
+    yt_creds = get_google_credentials(YT_REFRESH_TOKEN)
 
-        try:
-            ch = youtube_service.channels().list(part="snippet", mine=True).execute()
-            items = ch.get("items", [])
-            if items:
-                print(f"Channel YouTube sasaran: {items[0]['snippet']['title']}")
-        except Exception as e:
-            print(f"Nota: Tidak dapat semak nama channel ({e})")
-    
-    creds = get_google_credentials()
-    drive_service = build("drive", "v3", credentials=creds)
-    youtube_service = build("youtube", "v3", credentials=creds)
+    drive_service = build("drive", "v3", credentials=drive_creds)
+    youtube_service = build("youtube", "v3", credentials=yt_creds)
+
+    try:
+        ch = youtube_service.channels().list(part="snippet", mine=True).execute()
+        items = ch.get("items", [])
+        if items:
+            print(f"Channel YouTube sasaran: {items[0]['snippet']['title']}")
+    except Exception as e:
+        print(f"Nota: Tidak dapat semak nama channel ({e})")
 
     video, txt_file = get_next_video_pair(drive_service)
     if not video:
