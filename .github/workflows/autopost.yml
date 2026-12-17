@@ -2,7 +2,7 @@ name: YouTube Auto-Post
 
 on:
   schedule:
-    # Jalan setiap hari jam 12:00 UTC (8:00 malam waktu Malaysia)
+    # Jalan setiap hari sekitar jam 12:00 UTC (8:00 malam waktu Malaysia)
     - cron: '0 12 * * *'
   workflow_dispatch: # Boleh trigger secara manual dari tab Actions
 
