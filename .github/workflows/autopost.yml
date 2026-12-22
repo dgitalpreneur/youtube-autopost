@@ -3,6 +3,10 @@ name: YouTube Auto-Post
 on:
   workflow_dispatch: # Boleh trigger secara manual dari tab Actions
 
+concurrency:
+  group: youtube-autopost
+  cancel-in-progress: false
+
 jobs:
   upload-video:
     runs-on: ubuntu-latest
@@ -21,6 +25,9 @@ jobs:
           python -m pip install --upgrade pip
           pip install -r requirements.txt
 
+      - name: Ensure ffprobe is available
+        run: command -v ffprobe >/dev/null 2>&1 || (sudo apt-get update && sudo apt-get install -y ffmpeg)
+
       - name: Run Auto-Post Script
         env:
           YT_CLIENT_ID: ${{ secrets.YT_CLIENT_ID }}
@@ -29,4 +36,7 @@ jobs:
           GDRIVE_REFRESH_TOKEN: ${{ secrets.GDRIVE_REFRESH_TOKEN }}
           GDRIVE_QUEUE_FOLDER_ID: ${{ secrets.GDRIVE_QUEUE_FOLDER_ID }}
           GDRIVE_UPLOADED_FOLDER_ID: ${{ secrets.GDRIVE_UPLOADED_FOLDER_ID }}
+          META_QUEUE_FOLDER_ID: ${{ secrets.META_QUEUE_FOLDER_ID }}
+          # Opsyenal: buang tanda # jika mahu had durasi lebih pendek daripada 180 saat
+          META_SHORT_MAX_SECONDS: ${{ secrets.META_SHORT_MAX_SECONDS }}
         run: python main.py
