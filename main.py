@@ -6,6 +6,8 @@ from google.oauth2.credentials import Credentials
 from googleapiclient.discovery import build
 from googleapiclient.http import MediaFileUpload, MediaIoBaseDownload
 
+from route_to_meta import route_short_to_meta_queue
+
 # Pemboleh ubah daripada GitHub Secrets
 YT_CLIENT_ID = os.environ["YT_CLIENT_ID"].strip()
 YT_CLIENT_SECRET = os.environ["YT_CLIENT_SECRET"].strip()
@@ -300,9 +302,50 @@ def main():
         video_id = upload_to_youtube(youtube_service, temp_video_path, metadata)
         print(f"Berjaya dimuat naik! Pautan: https://youtu.be/{video_id}")
 
-        move_file_to_uploaded(drive_service, video["id"])
-        move_file_to_uploaded(drive_service, txt_file["id"])
-        print("Video dan fail .txt berjaya dipindahkan ke folder Uploaded.")
+        routed_to_meta = False
+        video_moved = False
+        txt_moved = False
+
+        try:
+            meta_result = route_short_to_meta_queue(
+                drive_service=drive_service,
+                local_video_path=temp_video_path,
+                media_file_id=video["id"],
+                media_name=video["name"],
+                txt_file_id=txt_file["id"],
+                txt_name=txt_file["name"],
+                raw_txt_content=raw_text,
+                metadata=metadata,
+                yt_queue_folder_id=QUEUE_FOLDER_ID,
+                yt_posted_folder_id=UPLOADED_FOLDER_ID,
+            )
+            routed_to_meta = meta_result["routed_to_meta"]
+            video_moved = meta_result["video_moved"]
+            txt_moved = meta_result["txt_moved"]
+            print(f"[MetaRoute] Keputusan: {meta_result['reason']}")
+        except Exception as exc:
+            print(
+                f"[MetaRoute] Amaran: gagal pindahkan Short ke Meta-Queue ({exc}). "
+                "Beralih ke folder Uploaded YouTube."
+            )
+
+        if not video_moved:
+            move_file_to_uploaded(drive_service, video["id"])
+        if not txt_moved:
+            move_file_to_uploaded(drive_service, txt_file["id"])
+
+        if routed_to_meta and video_moved and txt_moved:
+            print(
+                "Selesai! Video Short dipindahkan ke Meta-Queue dan "
+                "fail .txt metadata asal disimpan di folder Uploaded."
+            )
+        elif routed_to_meta and video_moved and not txt_moved:
+            print(
+                "Video Short dipindahkan ke Meta-Queue dan "
+                "fail .txt asal telah dipindahkan ke folder Uploaded."
+            )
+        else:
+            print("Video dan fail .txt berjaya dipindahkan ke folder Uploaded.")
     finally:
         if os.path.exists(temp_video_path):
             os.remove(temp_video_path)
