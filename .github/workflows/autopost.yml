@@ -1,7 +1,16 @@
 name: YouTube Auto-Post
 
 on:
-  workflow_dispatch: # Boleh trigger secara manual dari tab Actions
+  workflow_dispatch:
+    inputs:
+      test_alert:
+        description: 'Uji hantar notifikasi Telegram sahaja (tanpa upload video)'
+        type: choice
+        required: false
+        options:
+          - 'false'
+          - 'true'
+        default: 'false'
 
 concurrency:
   group: youtube-autopost
@@ -20,16 +29,27 @@ jobs:
         with:
           python-version: '3.11'
 
+      - name: Test Telegram alert only (if test_alert = true)
+        if: inputs.test_alert == 'true'
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: python notify_failure.py --test
+
       - name: Install dependencies
+        if: inputs.test_alert != 'true'
         run: |
           python -m pip install --upgrade pip
           pip install -r requirements.txt
 
       - name: Ensure ffprobe is available
+        if: inputs.test_alert != 'true'
         run: command -v ffprobe >/dev/null 2>&1 || (sudo apt-get update && sudo apt-get install -y ffmpeg)
 
       - name: Run Auto-Post Script
+        if: inputs.test_alert != 'true'
         env:
+          PYTHONUNBUFFERED: '1'
           YT_CLIENT_ID: ${{ secrets.YT_CLIENT_ID }}
           YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
           YT_REFRESH_TOKEN: ${{ secrets.YT_REFRESH_TOKEN }}
@@ -37,6 +57,15 @@ jobs:
           GDRIVE_QUEUE_FOLDER_ID: ${{ secrets.GDRIVE_QUEUE_FOLDER_ID }}
           GDRIVE_UPLOADED_FOLDER_ID: ${{ secrets.GDRIVE_UPLOADED_FOLDER_ID }}
           META_QUEUE_FOLDER_ID: ${{ secrets.META_QUEUE_FOLDER_ID }}
-          # Opsyenal: buang tanda # jika mahu had durasi lebih pendek daripada 180 saat
           META_SHORT_MAX_SECONDS: ${{ secrets.META_SHORT_MAX_SECONDS }}
-        run: python main.py
+        run: |
+          set -o pipefail
+          python main.py 2>&1 | tee autopost_run.log
+
+      - name: Send Telegram alert on failure
+        if: failure() && inputs.test_alert != 'true'
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          META_SHORT_MAX_SECONDS: ${{ secrets.META_SHORT_MAX_SECONDS }}
+        run: python notify_failure.py
