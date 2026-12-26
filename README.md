@@ -22,7 +22,15 @@ Seni bina terkini menggunakan **dua refresh token berasingan** (Google Drive dan
 youtube-autopost/
 ├── .github/
 │   └── workflows/
-│       └── autopost.yml    # Aliran GitHub Actions (concurrency, ffprobe, log tee, test_alert)
+├── ai/
+│   └── AGENTS.md           # Video Automation Guideline
+├── docs/
+│   └── index.html          # Pengenalan Autopost
+│   └── privacy.html        # Privacy dari segi data dan maklumat
+│   └── terms.html          # Terma & Syarat penggunaan Autopost
+├── googleappscript/
+│   └── Code.gs             # Trigger autopost.yml, jika autopost tidak set scheduler, masa scheduler datang dari google script
+├── autopostsample.yml      # Sample autopost asal
 ├── main.py                 # Skrip utama (2 token, giliran nombor, metadata .txt, panggil route_to_meta)
 ├── route_to_meta.py        # Pengesan Short (ffprobe), pembersih kapsyen, & pemindah ke Meta-Queue
 ├── notify_failure.py       # Skrip amaran Telegram dinamik (stdlib sahaja, paksaan IPv4)
